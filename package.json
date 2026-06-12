@@ -12,8 +12,11 @@
   },
   "dependencies": {
     "@azure/functions": "^4.16.0",
+    "@notionhq/client": "^5.22.0",
     "@octokit/rest": "^22.0.1",
-    "dotenv": "^16.3.1"
+    "dotenv": "^16.3.1",
+    "notion-to-md": "^3.1.9",
+    "yaml": "^2.9.0"
   },
   "engines": {
     "node": ">=22.0.0"

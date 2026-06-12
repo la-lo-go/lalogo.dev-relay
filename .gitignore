@@ -9,6 +9,9 @@ lerna-debug.log*
 # Clean JSONS
 Clean/**/*.json
 
+# DRY_RUN output of the Notion recipes sync
+Clean/cook/
+
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
