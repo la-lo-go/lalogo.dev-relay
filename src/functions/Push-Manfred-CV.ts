@@ -45,7 +45,12 @@ export async function PushManfredCV(
     return { status: 204, body: "Not a push event" };
   }
 
-  return await handlePostRequest(request);
+  try {
+    return await handlePostRequest(request);
+  } catch (error) {
+    context.error(`Webhook processing failed: ${error}`);
+    return { status: 500, body: `Webhook processing failed: ${error}` };
+  }
 }
 
 async function handlePostRequest(req: HttpRequest): Promise<HttpResponseInit> {
