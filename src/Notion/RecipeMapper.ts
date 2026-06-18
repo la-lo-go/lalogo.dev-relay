@@ -6,7 +6,7 @@ export const PROPERTY_MAP = {
   title: ["Nombre", "Name", "Título", "Titulo", "Title"],
   slug: ["Slug"],
   tags: ["Etiquetas", "Tags"],
-  time: ["Tiempo", "Time", "Minutos"],
+  time: ["Tiempo elaboración (min)", "Tiempo", "Time", "Minutos"],
   servings: ["Raciones", "Servings", "Porciones"],
   published: ["Publicada", "Publicado", "Published"],
   description: ["Descripción", "Descripcion", "Description"],
@@ -179,6 +179,44 @@ export function buildFrontmatter(
   if (coverRef) frontmatter.cover = coverRef;
 
   return frontmatter;
+}
+
+// Notion's enhanced markdown wraps toggle headings as `## X {toggle="true"}`
+// and indents their content with a tab. That indentation makes Markdown treat
+// images/text as a code block, so we strip the marker AND de-indent the toggle
+// body one level. Also drops Notion's empty `<empty-block/>` artifacts.
+export function cleanNotionAttributes(markdown: string): string {
+  const lines = markdown.split("\n");
+  const out: string[] = [];
+  let inToggle = false;
+
+  for (let line of lines) {
+    const heading = line.match(/^#{1,6}\s/);
+    if (heading) {
+      const wasToggle = /\{toggle="true"\}/.test(line);
+      out.push(line.replace(/\s*\{toggle="true"\}/g, ""));
+      inToggle = wasToggle;
+      continue;
+    }
+
+    if (line.trim() === "<empty-block/>") continue; // artefacto de Notion
+
+    if (inToggle) {
+      if (line.trim() === "") {
+        out.push(line);
+        continue;
+      }
+      if (/^(\t| {1,4})/.test(line)) {
+        line = line.replace(/^(\t| {1,4})/, ""); // de-indentar un nivel
+      } else {
+        inToggle = false; // contenido a nivel raíz: el toggle terminó
+      }
+    }
+
+    out.push(line);
+  }
+
+  return out.join("\n");
 }
 
 // The page template renders the title; drop a leading H1 that repeats it.
