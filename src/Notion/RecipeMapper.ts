@@ -243,6 +243,10 @@ export function openDetailsBlocks(markdown: string): string {
       if (!trimmed.includes("</details>")) depth++;
     } else if (depth > 0 && /^<summary>.*<\/summary>$/.test(trimmed)) {
       out.push(trimmed, "");
+    } else if (depth > 0 && /^#{1,6}\s/.test(line)) {
+      // Markdown pasted into one Notion block keeps its line breaks as <br>;
+      // left as is, the whole block would become a single giant heading.
+      out.push(...line.split(/<br\s*\/?>/));
     } else {
       out.push(line);
     }
