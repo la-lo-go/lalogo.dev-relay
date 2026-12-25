@@ -12,9 +12,11 @@ import {
 import {
   allocateSlugs,
   buildFrontmatter,
+  cleanNotionAttributes,
   getCoverUrl,
   getTitle,
   isPublished,
+  openDetailsBlocks,
   renderRecipeMd,
   stripLeadingH1,
 } from "./RecipeMapper";
@@ -72,6 +74,12 @@ export async function runFullSync(log: Logger): Promise<SyncSummary> {
     `Notion query: ${allPages.length} rows, ${pages.length} published recipes`
   );
 
+  // An empty result means a wrong data source or lost access far more often
+  // than an emptied cookbook, and syncing it would delete every recipe.
+  if (pages.length === 0) {
+    throw new Error("Notion returned no published recipes; aborting sync");
+  }
+
   const slugs = allocateSlugs(pages);
   const desired = new Map<string, Buffer>();
   const imageCache: ImageCache = new Map();
@@ -92,7 +100,10 @@ export async function runFullSync(log: Logger): Promise<SyncSummary> {
     imageWarnings.push(...processed.warnings);
 
     const frontmatter = buildFrontmatter(page, slug, processed.coverRef);
-    const body = stripLeadingH1(processed.markdown, frontmatter.title);
+    const body = stripLeadingH1(
+      openDetailsBlocks(cleanNotionAttributes(processed.markdown)),
+      frontmatter.title
+    );
 
     desired.set(
       `${contentPath}/${slug}/index.md`,

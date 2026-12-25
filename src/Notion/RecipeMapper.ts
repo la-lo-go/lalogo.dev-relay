@@ -219,6 +219,38 @@ export function cleanNotionAttributes(markdown: string): string {
   return out.join("\n");
 }
 
+// A plain (non-heading) Notion toggle arrives as <details> with a tab-indented
+// body glued to the <summary>. Markdown treats that as raw HTML, so images and
+// lists inside it would show up as literal text. De-indenting the body and
+// surrounding it with blank lines makes Markdown parse it.
+export function openDetailsBlocks(markdown: string): string {
+  const out: string[] = [];
+  let depth = 0;
+
+  for (const rawLine of markdown.split("\n")) {
+    const trimmed = rawLine.trim();
+
+    if (/^<\/details>/.test(trimmed)) {
+      depth = Math.max(0, depth - 1);
+      out.push("", trimmed, "");
+      continue;
+    }
+
+    const line = rawLine.replace(new RegExp(`^\\t{0,${depth}}`), "");
+
+    if (/^<details[\s>]/.test(trimmed)) {
+      out.push("", trimmed);
+      if (!trimmed.includes("</details>")) depth++;
+    } else if (depth > 0 && /^<summary>.*<\/summary>$/.test(trimmed)) {
+      out.push(trimmed, "");
+    } else {
+      out.push(line);
+    }
+  }
+
+  return out.join("\n");
+}
+
 // The page template renders the title; drop a leading H1 that repeats it.
 export function stripLeadingH1(markdown: string, title: string): string {
   const lines = markdown.split("\n");
