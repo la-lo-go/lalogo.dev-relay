@@ -53,6 +53,14 @@ Property names are mapped in `src/Notion/RecipeMapper.ts` (`PROPERTY_MAP`):
 (English fallbacks included). Set the `Slug` property in Notion to freeze a recipe URL
 before renaming its title.
 
+### Safety net and status
+
+`Sync-Notion-Recipes-Timer` runs the same full sync every 30 minutes, in case
+Notion drops a webhook. With no changes it makes no commit.
+
+`GET /api/Sync-Notion-Recipes-Status` shows the last webhook and the last sync
+result since the instance started. It never includes credentials or raw errors.
+
 ### Manual sync / recovery
 
 The first sync (and any recovery) is triggered with the manual key:

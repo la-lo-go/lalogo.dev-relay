@@ -7,7 +7,7 @@ import {
   InvocationContext,
 } from "@azure/functions";
 
-import { runFullSync, SyncSummary } from "../Notion/SyncRecipes";
+import { recordWebhook, requestSync } from "../Notion/SyncRunner";
 
 dotenv.config();
 
@@ -16,11 +16,6 @@ app.http("Sync-Notion-Recipes", {
   authLevel: "anonymous",
   handler: SyncNotionRecipes,
 });
-
-// Coalescing guard: a sync triggered while another runs is queued (once)
-// instead of running concurrently; duplicates collapse into empty diffs.
-let inFlight: Promise<SyncSummary> | null = null;
-let rerunQueued = false;
 
 // handle the Notion webhook request (or a manual/bootstrap trigger)
 export async function SyncNotionRecipes(
@@ -53,6 +48,10 @@ export async function SyncNotionRecipes(
 
   const auth = authorize(request, rawBody);
   if (!auth.ok) {
+    // Only signed requests come from Notion; ignore random unsigned hits
+    if (request.headers.get("X-Notion-Signature")) {
+      recordWebhook(`rejected: ${auth.message}`);
+    }
     return { status: auth.status, body: auth.message };
   }
 
@@ -65,35 +64,24 @@ export async function SyncNotionRecipes(
     if (!relevant) {
       return { status: 200, body: `Ignored event type: ${eventType}` };
     }
+    recordWebhook(`accepted: ${eventType}`);
     context.log(`Notion event: ${eventType}`);
   } else {
     context.log("Manual sync trigger");
   }
 
-  if (inFlight) {
-    rerunQueued = true;
-    return { status: 202, body: "Sync already running; re-run queued" };
-  }
-
   try {
-    let summary = await runOnce(context);
-    while (rerunQueued) {
-      rerunQueued = false;
-      summary = await runOnce(context);
+    const summary = await requestSync(
+      auth.mode === "notion" ? "webhook" : "manual",
+      (message) => context.log(message)
+    );
+    if (!summary) {
+      return { status: 202, body: "Sync already running; re-run queued" };
     }
     return { status: 200, jsonBody: summary };
   } catch (error) {
     context.error(`Sync failed: ${error}`);
     return { status: 500, body: `Sync failed: ${error}` };
-  }
-}
-
-async function runOnce(context: InvocationContext): Promise<SyncSummary> {
-  inFlight = runFullSync((message) => context.log(message));
-  try {
-    return await inFlight;
-  } finally {
-    inFlight = null;
   }
 }
 
